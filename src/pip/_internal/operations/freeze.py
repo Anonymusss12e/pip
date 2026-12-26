@@ -74,6 +74,7 @@ def freeze(
                                 "--index-url",
                                 "--pre",
                                 "--trusted-host",
+                                "--allow-insecure-connections",
                                 "--process-dependency-links",
                                 "--extra-index-url",
                                 "--use-feature",

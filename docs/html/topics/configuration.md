@@ -196,7 +196,7 @@ verbose = 2
 ```
 
 It is possible to append values to a section within a configuration file. This
-is applicable to appending options like `--find-links` or `--trusted-host`,
+is applicable to appending options like `--find-links` or `--allow-insecure-connections`,
 which can be written on multiple lines:
 
 ```ini
@@ -209,13 +209,21 @@ find-links =
     http://mirror1.example.com
     http://mirror2.example.com
 
-trusted-host =
+allow-insecure-connections =
     mirror1.example.com
     mirror2.example.com
 ```
 
 This enables users to add additional values in the order of entry for such
 command line arguments.
+
+The old `trusted-host` setting and `PIP_TRUSTED_HOST` environment variable
+remain accepted during the deprecation period.
+Prefer `allow-insecure-connections` and `PIP_ALLOW_INSECURE_CONNECTIONS`
+respectively when migrating to this version.
+The setting allows insecure connections to the specified hosts; use HTTPS
+with a valid certificate whenever possible.
+Do not configure both names in the same configuration layer.
 
 ## Environment Variables
 

@@ -1,0 +1,1 @@
+Add a clearer alias for trusted hosts and begin deprecating the old name.

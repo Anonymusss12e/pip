@@ -204,6 +204,8 @@ class Command(CommandContextMixIn):
             user_log_file=options.log,
         )
 
+        cmdoptions.warn_legacy_trusted_host(options)
+
         always_enabled_features = set(options.features_enabled) & set(
             cmdoptions.ALWAYS_ENABLED_FEATURES
         )

@@ -281,6 +281,7 @@ def handle_option_line(
             finder.set_prefer_binary()
 
         if session:
+            cmdoptions.warn_legacy_trusted_host(opts)
             for host in opts.trusted_hosts or []:
                 source = f"line {lineno} of {filename}"
                 session.add_trusted_host(host, source=source)

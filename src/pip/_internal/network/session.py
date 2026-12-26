@@ -63,7 +63,7 @@ logger = logging.getLogger(__name__)
 SecureOrigin = tuple[str, str, int | str | None]
 
 
-# Ignore warning raised when using --trusted-host.
+# Ignore warning raised for explicitly permitted insecure hosts.
 warnings.filterwarnings("ignore", category=InsecureRequestWarning)
 
 
@@ -510,7 +510,7 @@ class PipSession(requests.Session):
             "The repository located at %s is not a trusted or secure host and "
             "is being ignored. If this repository is available via HTTPS we "
             "recommend you use HTTPS instead, otherwise you may silence "
-            "this warning and allow it anyway with '--trusted-host %s'.",
+            "this warning and allow it anyway with '--allow-insecure-connections %s'.",
             origin_host,
             origin_host,
         )

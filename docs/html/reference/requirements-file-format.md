@@ -80,6 +80,10 @@ below.
 
 ### Global options
 
+The deprecated `--trusted-host` spelling remains accepted during the
+transition to `--allow-insecure-connections`.
+Both spellings have the same per-host behavior.
+
 The following options have an effect on the _entire_ `pip install` run, and
 must be specified on their individual lines.
 

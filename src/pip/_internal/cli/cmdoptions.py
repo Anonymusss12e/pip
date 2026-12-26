@@ -530,15 +530,42 @@ def uploaded_prior_to() -> Option:
     )
 
 
+class _TrustedHostOption(Option):
+    def take_action(
+        self,
+        action: str,
+        dest: str | None,
+        opt: str,
+        value: Any,
+        values: Values,
+        parser: OptionParser,
+    ) -> int:
+        result = super().take_action(action, dest, opt, value, values, parser)
+        if opt == "--trusted-host":
+            values.used_legacy_trusted_host = True
+        return result
+
+
+def warn_legacy_trusted_host(options: Values) -> None:
+    if getattr(options, "used_legacy_trusted_host", False):
+        logger.warning(
+            "--trusted-host is deprecated; use --allow-insecure-connections "
+            "instead. These options permit insecure connections to the specified "
+            "hosts. Prefer HTTPS with a valid certificate."
+        )
+
+
 def trusted_host() -> Option:
-    return Option(
+    return _TrustedHostOption(
+        "--allow-insecure-connections",
         "--trusted-host",
         dest="trusted_hosts",
         action="append",
         metavar="HOSTNAME",
         default=[],
-        help="Mark this host or host:port pair as trusted, even though it "
-        "does not have valid or any HTTPS.",
+        help="Allow insecure connections to this host or host:port pair, "
+        "including HTTP and HTTPS without certificate verification. "
+        "--trusted-host is a deprecated alias.",
     )
 
 

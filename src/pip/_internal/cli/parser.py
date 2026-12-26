@@ -249,7 +249,14 @@ class ConfigOptionParser(CustomOptionParser):
 
                 section, key = section_key.split(".", 1)
                 if section in override_order:
-                    section_items_dict[section][key] = val
+                    items = section_items_dict[section]
+                    # The old and new names represent the same setting. Apply
+                    # configuration-file precedence, rather than unioning hosts
+                    # or letting the first spelling's insertion order decide.
+                    if key in ("trusted-host", "allow-insecure-connections"):
+                        items.pop("trusted-host", None)
+                        items.pop("allow-insecure-connections", None)
+                    items[key] = val
 
         # Now that we a dict of items per section, convert to list of tuples
         # Make sure we completely remove empty values again
@@ -307,6 +314,8 @@ class ConfigOptionParser(CustomOptionParser):
             elif option.action == "append":
                 val = val.split()
                 val = [self.check_default(option, key, v) for v in val]
+                if key == "trusted-host" and val:
+                    defaults["used_legacy_trusted_host"] = True
             elif option.action == "callback":
                 assert option.callback is not None
                 late_eval.add(option.dest)
