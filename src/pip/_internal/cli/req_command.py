@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import partial
@@ -387,6 +388,33 @@ class RequirementCommand(IndexGroupCommand):
         Parse command-line arguments into the corresponding requirements.
         """
         requirements: list[InstallRequirement] = []
+        cli_hashes = getattr(options, "hashes", None)
+        if cli_hashes:
+            if (
+                len(args) != 1
+                or not args[0].strip()
+                or options.requirements
+                or options.editables
+                or options.dependency_groups
+                or options.requirements_from_scripts
+                or options.constraints
+                or getattr(options, "build_constraints", [])
+                or getattr(options, "only_dependencies", False)
+            ):
+                raise CommandError(
+                    "Command-line --hash requires a single positional requirement "
+                    "without other requirement sources or constraints"
+                )
+            if options.no_require_hashes:
+                raise CommandError("--hash conflicts with --no-require-hashes")
+            for algorithm, digests in cli_hashes.items():
+                if any(
+                    not re.fullmatch(r"[0-9a-fA-F]+", digest)
+                    or len(digest) != int(algorithm[3:]) // 4
+                    for digest in digests
+                ):
+                    raise CommandError("--hash requires a complete hexadecimal digest")
+            options.require_hashes = True
         requirement_sources, project_groups = _collect_requirement_sources(
             options.requirements, options.dependency_groups
         )
@@ -409,8 +437,17 @@ class RequirementCommand(IndexGroupCommand):
                 comes_from=None,
                 isolated=options.isolated_mode,
                 user_supplied=True,
+                hash_options=cli_hashes,
                 config_settings=getattr(options, "config_settings", None),
             )
+            if (
+                cli_hashes
+                and req_to_add.original_link
+                and req_to_add.original_link.hash
+            ):
+                raise CommandError(
+                    "Command-line --hash cannot be combined with URL hash fragments"
+                )
             requirements.append(req_to_add)
 
         if project_groups:

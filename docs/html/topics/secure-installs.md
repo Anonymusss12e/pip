@@ -27,6 +27,21 @@ FooProject == 1.2 \
   --hash=sha256:486ea46224d1bb4fb680f34f7c9ad96a8f24ec88be73ea8e5a6c65260e9cb8a7
 ```
 
+### Single-package command-line hashes
+
+For a single positional requirement, `pip install` also accepts
+`--hash` directly on the command line. Supply a complete SHA-256, SHA-384,
+or SHA-512 digest. Repeat the option to allow alternative archives of the
+same package. The option can appear before or after the requirement and
+activates hash-checking mode for the entire installation.
+
+Use a requirements file to specify hashes for multiple packages or
+dependencies. Command-line hashes cannot be combined with other requirement
+sources, constraints, URL hash fragments, or `--no-require-hashes`.
+Do not use the option in configuration files or environment variables.
+As with existing hash-checking mode, installed packages are not reverified;
+use a fresh environment when you need to verify every archive.
+
 ### Additional restrictions
 
 - Hashes are required for _all_ requirements.

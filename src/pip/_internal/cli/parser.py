@@ -282,6 +282,8 @@ class ConfigOptionParser(CustomOptionParser):
                 continue
 
             assert option.dest is not None
+            if option.dest == "hashes":
+                self.error("--hash must be specified on the command line")
 
             if option.action in ("store_true", "store_false"):
                 try:

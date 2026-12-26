@@ -1,0 +1,1 @@
+Support an explicit hash for a single command-line requirement.

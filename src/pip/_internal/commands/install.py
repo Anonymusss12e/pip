@@ -499,6 +499,12 @@ class InstallCommand(RequirementCommand):
             default=True,
             help="Do not warn about broken dependencies",
         )
+        self.cmd_opts.add_option(
+            cmdoptions.hash(
+                help="Verify the archive for a single positional requirement. "
+                "Repeat for alternative hashes. Implies --require-hashes.",
+            )
+        )
         self.cmd_opts.add_option(cmdoptions.require_hashes())
         self.cmd_opts.add_option(cmdoptions.no_require_hashes())
         self.cmd_opts.add_option(cmdoptions.progress_bar())
