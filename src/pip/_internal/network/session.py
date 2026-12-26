@@ -34,7 +34,7 @@ from pip._vendor.urllib3.connectionpool import ConnectionPool
 from pip._vendor.urllib3.exceptions import InsecureRequestWarning
 
 from pip import __version__
-from pip._internal.exceptions import SSLMissingError
+from pip._internal.exceptions import CommandError, SSLMissingError
 from pip._internal.metadata import get_default_environment
 from pip._internal.models.link import Link
 from pip._internal.network.auth import MultiDomainBasicAuth
@@ -240,10 +240,12 @@ class _SSLContextAdapterMixin:
         *,
         ssl_context: SSLContext | None = None,
         use_ssl_context_for_proxy: bool = True,
+        require_tls13: bool = False,
         **kwargs: Any,
     ) -> None:
         self._ssl_context = ssl_context
         self._use_ssl_context_for_proxy = use_ssl_context_for_proxy
+        self._require_tls13 = require_tls13
         super().__init__(**kwargs)
 
     def init_poolmanager(
@@ -255,6 +257,10 @@ class _SSLContextAdapterMixin:
     ) -> None:
         if self._ssl_context is not None:
             pool_kwargs.setdefault("ssl_context", self._ssl_context)
+        if self._require_tls13:
+            from ssl import TLSVersion
+
+            pool_kwargs["ssl_minimum_version"] = TLSVersion.TLSv1_3
         super().init_poolmanager(  # type: ignore[misc]
             connections=connections,
             maxsize=maxsize,
@@ -270,6 +276,12 @@ class _SSLContextAdapterMixin:
             if self._use_ssl_context_for_proxy:
                 # Leave this unset when urllib3 must apply a custom proxy CA bundle.
                 proxy_kwargs.setdefault("proxy_ssl_context", self._ssl_context)
+        if self._require_tls13:
+            from ssl import TLSVersion
+
+            # Also applies to the outer HTTPS proxy leg when it uses its own
+            # context (e.g. when a custom CA bundle was supplied).
+            proxy_kwargs["ssl_minimum_version"] = TLSVersion.TLSv1_3
         return super().proxy_manager_for(proxy, **proxy_kwargs)  # type: ignore[misc]
 
 
@@ -317,6 +329,7 @@ class PipSession(requests.Session):
         ssl_context: SSLContext | None = None,
         use_ssl_context_for_proxy: bool = True,
         refresh_package: set[str] | None = None,
+        require_tls13: bool = False,
         **kwargs: Any,
     ) -> None:
         """
@@ -331,6 +344,21 @@ class PipSession(requests.Session):
         # "" disables proxying; None means no --proxy was given.
         self.pip_proxy: str | None = None
         self.pip_no_proxy_env = False
+        self.pip_require_tls13 = require_tls13
+        if require_tls13:
+            if trusted_hosts:
+                raise CommandError(
+                    "--require-tls13 cannot be combined with --trusted-host."
+                )
+            if ssl_context is not None:
+                from ssl import CERT_REQUIRED, TLSVersion
+
+                if (
+                    ssl_context.minimum_version < TLSVersion.TLSv1_3
+                    or ssl_context.verify_mode != CERT_REQUIRED
+                    or not ssl_context.check_hostname
+                ):
+                    raise CommandError("--require-tls13 requires a secure TLS context.")
         self.refresh_package: set[str] = refresh_package or set()
 
         # Attach our User Agent to the request
@@ -382,6 +410,7 @@ class PipSession(requests.Session):
                 cache=SafeFileCache(cache),
                 max_retries=retries,
                 ssl_context=ssl_context,
+                require_tls13=require_tls13,
                 use_ssl_context_for_proxy=use_ssl_context_for_proxy,
             )
             self._trusted_host_adapter = InsecureCacheControlAdapter(
@@ -392,6 +421,7 @@ class PipSession(requests.Session):
             secure_adapter = HTTPAdapter(
                 max_retries=retries,
                 ssl_context=ssl_context,
+                require_tls13=require_tls13,
                 use_ssl_context_for_proxy=use_ssl_context_for_proxy,
             )
             self._trusted_host_adapter = insecure_adapter
@@ -404,6 +434,16 @@ class PipSession(requests.Session):
 
         for host in trusted_hosts:
             self.add_trusted_host(host, suppress_logging=True)
+
+    def get_adapter(self, url: str) -> BaseAdapter:
+        if self.pip_require_tls13 and url.lower().startswith("http:"):
+            raise CommandError("--require-tls13 does not permit HTTP connections.")
+        return super().get_adapter(url)
+
+    def send(self, request: PreparedRequest, **kwargs: Any) -> Response:
+        if self.pip_require_tls13 and kwargs.get("verify", self.verify) is False:
+            raise CommandError("--require-tls13 requires certificate verification.")
+        return super().send(request, **kwargs)
 
     def update_index_urls(self, new_index_urls: list[str]) -> None:
         """
@@ -421,6 +461,10 @@ class PipSession(requests.Session):
         :param source: An optional source string, for logging where the host
             string came from.
         """
+        if self.pip_require_tls13:
+            raise CommandError(
+                "--require-tls13 cannot be combined with --trusted-host."
+            )
         if not suppress_logging:
             msg = f"adding trusted host: {host!r}"
             if source is not None:

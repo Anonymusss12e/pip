@@ -20,6 +20,7 @@ from pip._vendor import certifi
 
 from pip._internal.cli.base_command import Command
 from pip._internal.cli.command_context import CommandContextMixIn
+from pip._internal.exceptions import CommandError
 
 if TYPE_CHECKING:
     from ssl import SSLContext
@@ -34,6 +35,10 @@ logger = logging.getLogger(__name__)
 
 @lru_cache
 def _create_truststore_ssl_context() -> SSLContext | None:
+    return _new_truststore_ssl_context()
+
+
+def _new_truststore_ssl_context() -> SSLContext | None:
     try:
         import ssl
     except ImportError:
@@ -95,8 +100,25 @@ class SessionCommandMixin(CommandContextMixIn):
         cache_dir = options.cache_dir
         assert not cache_dir or os.path.isabs(cache_dir)
 
+        require_tls13 = getattr(options, "require_tls13", False)
+        if require_tls13:
+            try:
+                import ssl
+            except ImportError:
+                raise CommandError("--require-tls13 requires SSL support.") from None
+            if not ssl.HAS_TLSv1_3:
+                raise CommandError("--require-tls13 requires TLS 1.3 support.")
+
         if "legacy-certs" not in options.deprecated_features_enabled:
-            ssl_context = _create_truststore_ssl_context()
+            if require_tls13:
+                # A stricter per-session policy must not mutate the cached default.
+                ssl_context = _new_truststore_ssl_context()
+                if ssl_context is not None:
+                    ssl_context.minimum_version = max(
+                        ssl_context.minimum_version, ssl.TLSVersion.TLSv1_3
+                    )
+            else:
+                ssl_context = _create_truststore_ssl_context()
         else:
             ssl_context = None
 
@@ -114,6 +136,7 @@ class SessionCommandMixin(CommandContextMixIn):
             trusted_hosts=options.trusted_hosts,
             index_urls=self._get_index_urls(options),
             ssl_context=ssl_context,
+            require_tls13=require_tls13,
             use_ssl_context_for_proxy=not has_custom_ca,
             refresh_package=getattr(options, "refresh_package", set()),
         )

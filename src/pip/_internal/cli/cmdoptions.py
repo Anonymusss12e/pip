@@ -400,6 +400,16 @@ cert: Callable[..., Option] = partial(
     ),
 )
 
+require_tls13: Callable[..., Option] = partial(
+    Option,
+    "--require-tls13",
+    dest="require_tls13",
+    action="store_true",
+    default=False,
+    help="Require TLS 1.3 or newer for pip HTTPS connections.",
+)
+
+
 client_cert: Callable[..., Option] = partial(
     PipOption,
     "--client-cert",
@@ -1362,6 +1372,7 @@ general_group: dict[str, Any] = {
         trusted_host,
         cert,
         client_cert,
+        require_tls13,
         cache_dir,
         no_cache,
         disable_pip_version_check,

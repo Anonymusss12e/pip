@@ -116,6 +116,8 @@ class SubprocessBuildEnvironmentInstaller:
             args.extend(["--proxy", finder.proxy])
         if finder.no_proxy_env:
             args.append("--no-proxy-env")
+        if finder.require_tls13:
+            args.append("--require-tls13")
         for host in finder.trusted_hosts:
             args.extend(["--trusted-host", host])
         if finder.custom_cert:

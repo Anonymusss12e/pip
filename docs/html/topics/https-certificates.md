@@ -44,3 +44,18 @@ flag to pip.
 
 [truststore github issue tracker]:
   https://github.com/sethmlarson/truststore/issues
+
+
+## Requiring TLS 1.3
+
+The optional `--require-tls13` flag requires TLS 1.3 or newer for network
+connections made by pip's HTTPS transport, including HTTPS proxies.
+It does not disable certificate or hostname verification. HTTP package URLs
+(including redirects to HTTP) and `--trusted-host` are incompatible with this
+option. HTTP CONNECT proxies remain usable: TLS 1.3 is required for the
+tunneled HTTPS connection, not the plaintext connection to the HTTP proxy.
+Local files remain usable. The default TLS configuration is unchanged when
+the option is absent. Cached downloads do not establish a new TLS connection;
+this option does not attest the transport used to obtain earlier cache entries.
+It is not a policy for external version-control clients or arbitrary build
+backend code.
